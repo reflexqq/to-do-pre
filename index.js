@@ -7,20 +7,38 @@ const initialItems = [
 	'Помыть посуду',
 ]
 
-let items = initialItems
+const STORAGE_KEY = 'tasks'
 
 const listElement = document.querySelector('.to-do__list')
 const formElement = document.querySelector('.to-do__form')
 const inputElement = document.querySelector('.to-do__input')
 
+let items = []
+
 function loadTasks() {
-	const savedTasks = localStorage.getItem('tasks')
-	return savedTasks ? JSON.parse(savedTasks) : initialItems
+	const saved = localStorage.getItem(STORAGE_KEY)
+	return saved ? JSON.parse(saved) : [...initialItems]
+}
+
+function saveTasks(tasks) {
+	localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks))
+}
+
+function getTasksFromDOM() {
+	return Array.from(document.querySelectorAll('.to-do__item-text')).map(
+		el => el.textContent,
+	)
+}
+
+function syncTasks() {
+	items = getTasksFromDOM()
+	saveTasks(items)
 }
 
 function createItem(item) {
 	const template = document.getElementById('to-do__item-template')
 	const clone = template.content.querySelector('.to-do__item').cloneNode(true)
+
 	const textElement = clone.querySelector('.to-do__item-text')
 	const deleteButton = clone.querySelector('.to-do__item-button_type_delete')
 	const duplicateButton = clone.querySelector(
@@ -32,16 +50,13 @@ function createItem(item) {
 
 	deleteButton.addEventListener('click', () => {
 		clone.remove()
-		const items = getTasksFromDOM()
-		saveTasks(items)
+		syncTasks()
 	})
 
 	duplicateButton.addEventListener('click', () => {
-		const itemName = textElement.textContent
-		const newItem = createItem(itemName)
+		const newItem = createItem(textElement.textContent)
 		listElement.prepend(newItem)
-		const items = getTasksFromDOM()
-		saveTasks(items)
+		syncTasks()
 	})
 
 	editButton.addEventListener('click', () => {
@@ -58,47 +73,29 @@ function createItem(item) {
 
 	textElement.addEventListener('blur', () => {
 		textElement.removeAttribute('contenteditable')
-		const items = getTasksFromDOM()
-		saveTasks(items)
+		syncTasks()
 	})
 
 	return clone
 }
 
-function getTasksFromDOM() {
-	const itemsNamesElements = document.querySelectorAll('.to-do__item-text')
-	const tasks = []
-
-	itemsNamesElements.forEach(element => {
-		tasks.push(element.textContent)
+function renderTasks(tasks) {
+	tasks.forEach(item => {
+		listElement.append(createItem(item))
 	})
-
-	return tasks
-}
-
-function saveTasks(tasks) {
-	localStorage.setItem('tasks', JSON.stringify(tasks))
 }
 
 formElement.addEventListener('submit', event => {
 	event.preventDefault()
 
-	const item = inputElement.value.trim()
+	const value = inputElement.value.trim()
+	if (!value) return
 
-	if (!item) return
-
-	const newItem = createItem(item)
-	listElement.prepend(newItem)
-
-	items = getTasksFromDOM()
-	saveTasks(items)
+	listElement.prepend(createItem(value))
+	syncTasks()
 
 	inputElement.value = ''
 })
 
 items = loadTasks()
-
-items.forEach(item => {
-	const newItem = createItem(item)
-	listElement.append(newItem)
-})
+renderTasks(items)
